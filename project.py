@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import classification_report
 
 data = pd.read_csv('data/preprocessed-reviews.csv')
-tok = spacy.load("en_core_web_sm", disable = ["parser", "ner"])
+tok = spacy.load("en_core_web_sm", disable = ["parser"])
 tok.add_pipe('sentencizer')
 #Split data by group
 truthful_positive = data[0:400]
@@ -22,16 +22,26 @@ deceptive_negative = data[1200:1600]
 #words for building features
 first_sing = {"i", "me", "my", "mine", "myself"}
 first_plur = {"we", "us", "our", "ours", "ourselves"}
+second = {"you", "your", "yours", "yourself", "yourselves"}
 third = {"he", "him", "his", "she", "her", "hers", "they", "them", "their", "theirs"}
 spatial_words = {"in", "on", "at", "near", "by", "next", "across", "between", "behind", "above", 
     "below", "inside", "outside", "floor", "lobby", "street", "room", "stairs"}
-temporal_words = {"when", "while", "during", "after", "before", "since", "until", "norning",
-    "afternoon", "evening", "night", "mightnight", "weekend", "monday",
+temporal_words = {"when", "while", "during", "after", "before", "since", "until", "morning",
+    "afternoon", "evening", "night", "midnight", "weekend", "monday",
     "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday" }
 negations = {"no", "not", "never", "neither", "nobody", "nothing", "nowhere", "hardly", "barely"}
 modals = {"would", "could", "should", "might", "may", "must", "maybe", "perhaps", "seem", "seemed", "apparently"}
 intensifiers = {"very", "really", "extremely", "absolutely", "completely", "totally", "definitely", "truly", 
     "amazing", "horrible", "terrible", "worst", "best"}
+hedging_words = {"think", "thought", "believe", "guess", "suppose", "feel", "felt", "appear", "appeared",
+    "sort", "kind", "somewhat", "probably", "possibly", "almost"}
+certainty_words = {"always", "every", "everyone", "everything", "everywhere", "all", "none", "never",
+    "certainly", "undoubtedly", "clearly", "obviously"}
+sensory_words = {"saw", "see", "seen", "look", "looked", "hear", "heard", "sound", "sounded", "smell",
+    "smelled", "smelt", "taste", "tasted", "feel", "felt", "touch", "touched", "noise", "noisy", "quiet",
+    "loud", "clean", "dirty", "soft", "hard", "warm", "cold", "hot"}
+exclusive_words = {"but", "except", "without", "although", "though", "however", "unless", "instead",
+    "rather", "yet"}
 
 
 
@@ -40,6 +50,7 @@ def extract_features(review, data = data, batch_size = 64):
     i = 0
     for doc in tok.pipe(review, batch_size = 64):
         polarity = data["polarity"][i]
+        hotel = str(data["hotel"][i]).lower()
         tokens = [t for t in doc if not t.is_space]
         words = [t for t in doc if t.is_alpha]
 
@@ -74,6 +85,7 @@ def extract_features(review, data = data, batch_size = 64):
             #Specific Pronoun USage (deitic or otherwise)
             "1sg_rate" : sum(w in first_sing for w in lower_words) / n_words,
             "1pl_rate" : sum(w in first_plur for w in lower_words) / n_words,
+            "2prn_rate" : sum(w in second for w in lower_words) / n_words,
             "3prn_rate" : sum(w in third for w in lower_words) / n_words,
 
             #the other sets I created
@@ -82,14 +94,39 @@ def extract_features(review, data = data, batch_size = 64):
             "neg_rate" : sum(t in negations or t == "n't" for t in lower_tokens) / n_tokens,
             "modal_rate" : sum(w in modals for w in lower_words) / n_words,
             "intens_rate" : sum(w in intensifiers for w in lower_words) / n_words,
+            "hedge_rate" : sum(w in hedging_words for w in lower_words) / n_words,
+            "certainty_rate" : sum(w in certainty_words for w in lower_words) / n_words,
+            "sensory_rate" : sum(w in sensory_words for w in lower_words) / n_words,
+            "exclusive_rate" : sum(w in exclusive_words for w in lower_words) / n_words,
 
             #Other psycholinguistic cues
             "all_caps_rate" : sum(t.is_upper and len(t.text) > 1 for t in tokens) / n_tokens,
             "exclamation_rate" : sum(t.text == "!" for t in tokens) / n_sents,
             "question_rate" : sum(t.text == "?" for t in tokens) / n_sents,
+            "comma_rate" : sum(t.text == "," for t in tokens) / n_tokens,
+            "period_rate" : sum(t.text == "." for t in tokens) / n_tokens,
+            "ellipsis_rate" : sum("..." in t.text for t in tokens) / n_tokens,
+            "paren_quote_dash_rate" : sum(t.text in {"(", ")", "\"", "'", "-", "--"} for t in tokens) / n_tokens,
+            "comp_rate" : sum(t.tag_ in {"JJR", "RBR"} for t in tokens) / n_tokens,
+            "sup_rate" : sum(t.tag_ in {"JJS", "RBS"} for t in tokens) / n_tokens,
+            "past_verb_rate" : sum(t.tag_ in {"VBD", "VBN"} for t in tokens) / n_tokens,
+            "pres_verb_rate" : sum(t.tag_ in {"VBP", "VBZ", "VBG"} for t in tokens) / n_tokens,
+            "n_words" : len(words),
+            "n_sents" : len(sents),
+            "ttr" : len(set(lower_words)) / n_words,
+            "avg_word_len" : sum(len(w) for w in lower_words) / n_words,
+            "long_word_rate" : sum(len(w) >= 7 for w in lower_words) / n_words,
+            "stopword_rate" : sum(t.is_stop for t in words) / n_words,
+            "hotel_mention_rate" : sum(w == hotel for w in lower_words) / n_words,
+            "ner_gpe_rate" : sum(ent.label_ == "GPE" for ent in doc.ents) / n_tokens,
+            "ner_org_rate" : sum(ent.label_ == "ORG" for ent in doc.ents) / n_tokens,
+            "ner_money_rate" : sum(ent.label_ == "MONEY" for ent in doc.ents) / n_tokens,
+            "ner_date_time_rate" : sum(ent.label_ in {"DATE", "TIME"} for ent in doc.ents) / n_tokens,
+            "ner_ordinal_rate" : sum(ent.label_ == "ORDINAL" for ent in doc.ents) / n_tokens,
+            "ner_cardinal_rate" : sum(ent.label_ == "CARDINAL" for ent in doc.ents) / n_tokens,
             "avg_sent_len" : n_tokens / n_sents,
             "polarity" : 1 if polarity == "positive" else -1,
-            #If features seem like they aren't fitting, maybe I'll add the rate at which they mention the Hotel's name
+            
         }
         i += 1
         rows.append(features)
@@ -145,7 +182,7 @@ def grid_search(feature_dicts, y, strat_key):
     n_estimators = [100, 200, 300]
     max_depth = [5, 10, None]
 
-    for i in range(5):
+    for i in range(10):
         train_dev_split, test_dicts, y_train_dev, y_test, strat_train_dev, _ = train_test_split(
         feature_dicts, y, strat_key, test_size=.15, random_state= 22 + i, stratify= strat_key) 
         train_dicts, dev_dicts, y_train, y_dev = train_test_split(
@@ -176,13 +213,13 @@ def grid_search(feature_dicts, y, strat_key):
 grid_search(feature_dicts, y, strat_key)
 
 #Test case on baseline model (performed the best overall)
-rf_test = RandomForestClassifier(random_state = 22)
+rf_test = RandomForestClassifier(n_estimators= 200, max_depth = 10, random_state = 25)
 rf_test.fit(train, y_train)
-test_yhat = rf.predict(test)
+test_yhat = rf_test.predict(test)
 
 #Test-set confusion matrix
 conf_matrix_test = confusion_matrix(y_test, test_yhat)
-print(f'Test: n_estimators = 100, max_depth = None')
+print(f'Test: n_estimators = 200, max_depth = 10')
 print(conf_matrix_test)
 
 print("Full Report:")
@@ -191,5 +228,9 @@ print(classification_report(y_test, test_yhat))
 #Display Confusion matrix
 rf_cm_test = ConfusionMatrixDisplay(confusion_matrix=conf_matrix_test, display_labels=["Deceptive", "Truthful"])
 rf_cm_test.plot(cmap=plt.cm.BuPu)
-plt.title("Test Set Confusion Matrix: n_estimators = 100, max_depth = None")
+plt.title("Test Set Confusion Matrix: n_estimators = 200, max_depth = 10")
 plt.show()
+
+importances = pd.Series(rf_test.feature_importances_, index = vect.get_feature_names_out()).sort_values(ascending = False)
+
+print(importances)
