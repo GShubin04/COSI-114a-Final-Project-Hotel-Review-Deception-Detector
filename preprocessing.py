@@ -25,7 +25,7 @@ print(f'Mean = {mean}')
 print(f'median = {median}')
 print(f'mode = {mode}') 
 
-print(np.percentile(lengths, [90, 95, 99])) # ouputs [295.1  364.1  509.04]
+print(np.percentile(lengths, [90, 95, 99])) #ouputs [295.1  364.1  509.04]
 #Thus, I'll use 364 as my max length so 95% of data won't be cut off
 data['length'] = lengths
 print(data.groupby('deceptive')['length'].describe())

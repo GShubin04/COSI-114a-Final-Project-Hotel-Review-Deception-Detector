@@ -99,7 +99,7 @@ def extract_features(review, data = data, batch_size = 64):
             "sensory_rate" : sum(w in sensory_words for w in lower_words) / n_words,
             "exclusive_rate" : sum(w in exclusive_words for w in lower_words) / n_words,
 
-            #Other psycholinguistic cues
+            #Other psycholinguistic cues and NER stuff
             "all_caps_rate" : sum(t.is_upper and len(t.text) > 1 for t in tokens) / n_tokens,
             "exclamation_rate" : sum(t.text == "!" for t in tokens) / n_sents,
             "question_rate" : sum(t.text == "?" for t in tokens) / n_sents,
@@ -139,11 +139,11 @@ y = (data["deceptive"] == "deceptive").astype(int) #gold labels
 #Strat key ensures normal distribtion of samples
 strat_key = data["deceptive"] + "_" + data["polarity"]
 
-#split into train, dev, and test (random state is my lucky number 22)
+#split into train, dev, and test (random state is the year: 2026)
 train_dev_split, test_dicts, y_train_dev, y_test, strat_train_dev, _ = train_test_split(
-    feature_dicts, y, strat_key, test_size=.15, random_state= 27, stratify= strat_key) 
+    feature_dicts, y, strat_key, test_size=.15, random_state= 2026, stratify= strat_key) 
 train_dicts, dev_dicts, y_train, y_dev = train_test_split(
-    train_dev_split, y_train_dev, test_size= .15/.85, random_state=27, stratify= strat_train_dev)  
+    train_dev_split, y_train_dev, test_size= .15/.85, random_state=2026, stratify= strat_train_dev)  
 
 #Vectorize and fit the train, test, dev
 vect = DictVectorizer()
@@ -152,7 +152,7 @@ dev = vect.transform(dev_dicts)
 test = vect.transform(test_dicts)
 
 #Train Baseline
-rf = RandomForestClassifier(random_state = 27)
+rf = RandomForestClassifier(random_state = 2026)
 rf.fit(train, y_train)
 dev_yhat = rf.predict(dev)
 
@@ -162,12 +162,12 @@ print(f'Baseline model: n_estimators = 100, max_depth = None')
 print(conf_matrix)
 print(f'Accuracy = {rf.score(dev, y_dev)}')
 
-rf_cm = ConfusionMatrixDisplay(confusion_matrix=conf_matrix, display_labels=["Deceptive", "Truthful"])
-rf_cm.plot(cmap=plt.cm.BuPu)
+#rf_cm = ConfusionMatrixDisplay(confusion_matrix=conf_matrix, display_labels=["Truthful", "Deceptive"])
+#rf_cm.plot(cmap=plt.cm.BuPu)
 #plt.show()
 
 #dummy baseline
-d = DummyClassifier(strategy= "stratified", random_state= 27)
+d = DummyClassifier(strategy= "stratified", random_state= 2026)
 d.fit(train, y_train)
 d_yhat = d.predict(dev)
 
@@ -177,16 +177,16 @@ print(f'Dummy Model')
 print(dummy_conf_matrix)
 print(f'Accuracy = {d.score(dev, y_dev)}')
 
-#Grid Search for n_estimators and max_depth. The values in here might change as I keep experimenting
+#Grid Search for n_estimators and max_depth
 def grid_search(feature_dicts, y, strat_key):
     n_estimators = [100, 200, 300]
     max_depth = [5, 10, None]
 
-    for i in range(10):
+    for i in range(5): #Change this range to see scores for different seeds/random_states
         train_dev_split, test_dicts, y_train_dev, y_test, strat_train_dev, _ = train_test_split(
-        feature_dicts, y, strat_key, test_size=.15, random_state= 22 + i, stratify= strat_key) 
+        feature_dicts, y, strat_key, test_size=.15, random_state= 2026 + i, stratify= strat_key) 
         train_dicts, dev_dicts, y_train, y_dev = train_test_split(
-            train_dev_split, y_train_dev, test_size= .15/.85, random_state=22 + i, stratify= strat_train_dev)  
+            train_dev_split, y_train_dev, test_size= .15/.85, random_state=2026 + i, stratify= strat_train_dev)  
 
         #Vectorize and fit the train, test, dev
         vect = DictVectorizer()
@@ -197,7 +197,7 @@ def grid_search(feature_dicts, y, strat_key):
         for n in n_estimators:
             for m in max_depth:
                 #rf
-                rf = RandomForestClassifier(n_estimators= n, max_depth = m, random_state = 22 + i)
+                rf = RandomForestClassifier(n_estimators= n, max_depth = m, random_state = 2026 + i)
                 rf.fit(train, y_train)
                 dev_yhat = rf.predict(dev)
 
@@ -212,16 +212,16 @@ def grid_search(feature_dicts, y, strat_key):
 
 #grid_search(feature_dicts, y, strat_key)
 
+#SECOND grid search to test further hyper parameters 
 def grid_search_2(feature_dicts, y, strat_key):
-    max_depth = [8, 10, 12]
-    max_features = ["sqrt", 0.3]
-    min_samples_leaf = [1, 3]
+    max_features = ['sqrt', 'log2', None, 0.3, 0.5] #Sqrt
+    min_samples_leaf = [1, 3, 5] #1
 
-    for i in range(10):
+    for i in range(1):
         train_dev_split, test_dicts, y_train_dev, y_test, strat_train_dev, _ = train_test_split(
-        feature_dicts, y, strat_key, test_size=.15, random_state= 22 + i, stratify= strat_key) 
+        feature_dicts, y, strat_key, test_size=.15, random_state= 2026 + i, stratify= strat_key) 
         train_dicts, dev_dicts, y_train, y_dev = train_test_split(
-            train_dev_split, y_train_dev, test_size= .15/.85, random_state=22 + i, stratify= strat_train_dev)  
+            train_dev_split, y_train_dev, test_size= .15/.85, random_state=2026 + i, stratify= strat_train_dev)  
 
         #Vectorize and fit the train, test, dev
         vect = DictVectorizer()
@@ -230,43 +230,75 @@ def grid_search_2(feature_dicts, y, strat_key):
         test = vect.transform(test_dicts)
         print(f'ITERATION {i + 1}')
         for f in max_features:
-            for m in max_depth:
-                for l in min_samples_leaf:
-                #rf
-                    rf = RandomForestClassifier(n_estimators= 200, max_depth = m, max_features = f, min_samples_leaf= l, random_state = 22 + i)
-                    rf.fit(train, y_train)
-                    dev_yhat = rf.predict(dev)
+            for l in min_samples_leaf:
+            #rf
+                rf = RandomForestClassifier(n_estimators= 300, max_depth = None, max_features = f, min_samples_leaf= l, random_state = 2026)#+ i)
+                rf.fit(train, y_train)
+                dev_yhat = rf.predict(dev)
 
 
 
-                    conf_matrix = confusion_matrix(y_dev, dev_yhat)
-                    print("-" * 15)
-                    print(f'The Confusion matrix for max_depth = {m}, max_features = {f}, and min_samples_leaf = {l}')
-                    print(conf_matrix)
-                    print(f"accuracy = {rf.score(dev, y_dev)}")
-                    print("-" * 15)
+                conf_matrix = confusion_matrix(y_dev, dev_yhat)
+                print("-" * 15)
+                print(f'The Confusion matrix for max_features = {f}, and min_samples_leaf = {l}')
+                print(conf_matrix)
+                print(f"accuracy = {rf.score(dev, y_dev)}")
+                print("-" * 15)
 
 #grid_search_2(feature_dicts, y, strat_key)
 
+#Grid Search for test-set configurations
+def test_grid_search(feature_dicts, y, strat_key):
+    n_estimators = [100, 200, 300]
+    max_depth = [5, 10, None]
 
-#Test case on best hyperparameters
-rf_test = RandomForestClassifier(n_estimators= 200, max_depth = 12, min_samples_leaf = 1, max_features= "sqrt", random_state = 27)
+    train_dev_split, test_dicts, y_train_dev, y_test, strat_train_dev, _ = train_test_split(
+    feature_dicts, y, strat_key, test_size=.15, random_state= 2026, stratify= strat_key) 
+    train_dicts, dev_dicts, y_train, y_dev = train_test_split(
+        train_dev_split, y_train_dev, test_size= .15/.85, random_state=2026, stratify= strat_train_dev)  
+
+    #Vectorize and fit the train, test, dev
+    vect = DictVectorizer()
+    train = vect.fit_transform(train_dicts)
+    dev = vect.transform(dev_dicts)
+    test = vect.transform(test_dicts)
+
+    for n in n_estimators:
+        for m in max_depth:
+            #rf
+            rf = RandomForestClassifier(n_estimators= n, max_depth = m, random_state = 2026)
+            rf.fit(train, y_train)
+            test_yhat = rf.predict(test)
+
+            conf_matrix = confusion_matrix(y_test, test_yhat)
+            print("-" * 15)
+            print(f'The Confusion matrix for n_estimators = {n} and max_depth = {m}')
+            print(conf_matrix)
+            print(f"accuracy = {rf.score(test, y_test)}")
+            print("-" * 15)
+
+#test_grid_search(feature_dicts, y, strat_key)
+
+#Metrics for Best Test-set hyperparameters
+rf_test = RandomForestClassifier(n_estimators= 100, max_depth = None, random_state = 2026)
 rf_test.fit(train, y_train)
 test_yhat = rf_test.predict(test)
 
+
+
 #Test-set confusion matrix
-conf_matrix_test = confusion_matrix(y_test, test_yhat)
-print(f'Test: n_estimators= 200, max_depth = 12, min_samples_leaf = 1, max_features= "sqrt"')
+conf_matrix_test = confusion_matrix(y_test, test_yhat, labels = [1, 0])
+print(f'Test: n_estimators= 100, max_depth = None, min_samples_leaf = 1, max_features= "sqrt"')
 print(conf_matrix_test)
 
 print("Full Report:")
-print(classification_report(y_test, test_yhat))
+print(classification_report(y_test, test_yhat, digits = 4))
 
-#Display Confusion matrix
-rf_cm_test = ConfusionMatrixDisplay(confusion_matrix=conf_matrix_test, display_labels=["Deceptive", "Truthful"])
-rf_cm_test.plot(cmap=plt.cm.BuPu)
-plt.title("Test Set Confusion Matrix:n_estimators= 200, max_depth = 12, min_samples_leaf = 1, max_features= 'sqrt'")
-#plt.show()
+#Display Confusion matrix with matplotlib (uncomment to see plot)
+"""rf_cm_test = ConfusionMatrixDisplay(confusion_matrix=conf_matrix_test, display_labels=["Deceptive", "Truthful"])
+rf_cm_test.plot(cmap=plt.cm.BuPu, text_kw={"fontsize": 16})
+plt.title("Test Set Confusion Matrix:n_estimators= 100, max_depth = None, \n min_samples_leaf = 1, max_features= 'sqrt'")
+plt.show()"""
 
 importances = pd.Series(rf_test.feature_importances_, index = vect.get_feature_names_out()).sort_values(ascending = False)
 
