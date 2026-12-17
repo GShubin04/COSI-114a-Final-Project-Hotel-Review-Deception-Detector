@@ -210,7 +210,7 @@ def grid_search(feature_dicts, y, strat_key):
                 print(f"accuracy = {rf.score(dev, y_dev)}")
                 print("-" * 15)
 
-#grid_search(feature_dicts, y, strat_key)
+#grid_search(feature_dicts, y, strat_key) #uncomment to do gridsearch
 
 #SECOND grid search to test further hyper parameters 
 def grid_search_2(feature_dicts, y, strat_key):
@@ -245,7 +245,7 @@ def grid_search_2(feature_dicts, y, strat_key):
                 print(f"accuracy = {rf.score(dev, y_dev)}")
                 print("-" * 15)
 
-#grid_search_2(feature_dicts, y, strat_key)
+#grid_search_2(feature_dicts, y, strat_key) #uncomment to do gridsearch
 
 #Grid Search for test-set configurations
 def test_grid_search(feature_dicts, y, strat_key):
@@ -277,7 +277,7 @@ def test_grid_search(feature_dicts, y, strat_key):
             print(f"accuracy = {rf.score(test, y_test)}")
             print("-" * 15)
 
-#test_grid_search(feature_dicts, y, strat_key)
+#test_grid_search(feature_dicts, y, strat_key) #uncomment to do gridsearch
 
 #Metrics for Best Test-set hyperparameters
 rf_test = RandomForestClassifier(n_estimators= 100, max_depth = None, random_state = 2026)
@@ -294,7 +294,7 @@ print(conf_matrix_test)
 print("Full Report:")
 print(classification_report(y_test, test_yhat, digits = 4))
 
-#Display Confusion matrix with matplotlib (uncomment to see plot)
+#Display Confusion matrix with matplotlib (uncomment to see plot, though it is provided as Figure_1.png in the repository)
 """rf_cm_test = ConfusionMatrixDisplay(confusion_matrix=conf_matrix_test, display_labels=["Deceptive", "Truthful"])
 rf_cm_test.plot(cmap=plt.cm.BuPu, text_kw={"fontsize": 16})
 plt.title("Test Set Confusion Matrix:n_estimators= 100, max_depth = None, \n min_samples_leaf = 1, max_features= 'sqrt'")
